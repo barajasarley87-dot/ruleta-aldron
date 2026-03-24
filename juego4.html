@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ALDRON - Ruleta Final Epic</title>
+    <style>
+        :root { --oro: #d4af37; --menta: #e0f7f4; --neon: #00f2ff; }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #000;
+            width: 100vw; height: 100vh;
+            overflow: hidden; display: flex;
+            justify-content: center; align-items: center;
+            font-family: 'Arial Black', sans-serif;
+        }
+
+        .escenario-juego {
+            position: relative; aspect-ratio: 9 / 16;
+            height: 100vh; max-width: 100vw;
+            overflow: hidden; z-index: 10;
+        }
+
+        .imagen-fondo {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            object-fit: cover; z-index: 1;
+        }
+
+        /* MARQUESINA DE CIRCO SUPERIOR */
+        .marquesina-circo {
+            position: absolute;
+            top: 90%; left: 50%; transform: translateX(-50%);
+            width: 260px; height: 35px;
+            background: rgba(20, 10, 5, 0.95);
+            border: 3px solid var(--oro); border-radius: 50px;
+            display: flex; justify-content: space-around; align-items: center;
+            padding: 0 15px; z-index: 30; box-shadow: 0 0 20px rgba(0,0,0,0.9);
+        }
+
+        /* MÁQUINA DE FRASES ALTA */
+        .maquina-giratoria {
+            position: absolute;
+            top: 45%; left: 50%; transform: translate(-50%, -50%);
+            width: 40%; max-width: 340px;
+            height: 170px;
+            background: rgba(10, 5, 2, 0.98);
+            border: 8px solid var(--oro); border-radius: 10px;
+            box-shadow: 0 0 35px rgba(0,0,0,0.8); z-index: 10;
+            padding: 0px;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        #contenedor-bombillos { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+        .bombillo, .bombillo-circo {
+            width: 8px; height: 8px;
+            background: #222; border-radius: 50%;
+            transition: background 0.02s, box-shadow 0.02s;
+        }
+        .bombillo { position: absolute; }
+        .foco-activo {
+            background: var(--neon) !important;
+            box-shadow: 0 0 12px var(--neon), 0 0 18px #fff;
+        }
+
+        .pantalla-giro {
+            width: 110%; height: 150px;
+            background: #000; overflow: hidden; position: relative; 
+            border-radius: 8px; border: 0px solid #222; z-index: 10;
+        }
+        .carrete-frases { position: absolute; width: 100%; top: 0; }
+        
+        .frase-unidad {
+            height: 140px;
+            display: flex; justify-content: center; align-items: center;
+            text-align: center; color: #111; font-size: 0.85rem; 
+            padding: 0 15px; font-weight: bold; text-transform: uppercase;
+        }
+        .frase-unidad:nth-child(odd) { background-color: #ffffff; }
+        .frase-unidad:nth-child(even) { background-color: var(--menta); }
+
+        /* BOTÓN DE ACCIÓN */
+        .cont-boton-externo {
+            position: absolute;
+            bottom: 23%; left: 50%; transform: translateX(-50%);
+            z-index: 60;
+        }
+        .boton-star {
+            width: 90px; height: 90px;
+            border-radius: 20px; border: 5px solid #fff;
+            background: linear-gradient(145deg, #ff0000, #b00000);
+            color: white; font-size: 1.6rem; font-weight: bold;
+            cursor: pointer; box-shadow: 0 10px 0 #600, 0 15px 25px rgba(0,0,0,0.5);
+            transition: 0.1s; outline: none;
+        }
+        .boton-star:active { transform: translateY(6px); box-shadow: 0 4px 0 #600; }
+
+        /* CAPA DE RESULTADO */
+        #capa-oscura {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); opacity: 0; visibility: hidden;
+            transition: opacity 0.5s; z-index: 50;
+        }
+        #capa-oscura.activa { opacity: 1; visibility: visible; }
+
+        #frase-resaltada {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            width: 90%; text-align: center; color: #fff;
+            z-index: 100; transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
+            opacity: 0; pointer-events: none;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        #frase-resaltada.show { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+        .fresa-emoji { font-size: 6rem; margin-bottom: 20px; filter: drop-shadow(0 0 20px #f00); }
+        .frase-texto { font-size: 2.5rem; font-weight: bold; text-transform: uppercase; text-shadow: 0 0 20px #fff, 0 0 40px var(--neon); }
+
+        .confeti { position: absolute; width: 10px; height: 10px; z-index: 150; border-radius: 2px; }
+    </style>
+</head>
+<body>
+
+    <div id="frase-resaltada">
+        <div class="fresa-emoji">🍓</div>
+        <div class="frase-texto" id="texto-ganador"></div>
+    </div>
+
+    <div class="escenario-juego" id="juego">
+        <div id="capa-oscura"></div>
+        <img src="fondo.jpg" class="imagen-fondo">
+
+        <div class="marquesina-circo" id="circo">
+            <div class="bombillo-circo"></div><div class="bombillo-circo"></div><div class="bombillo-circo"></div>
+            <div class="bombillo-circo"></div><div class="bombillo-circo"></div><div class="bombillo-circo"></div>
+            <div class="bombillo-circo"></div><div class="bombillo-circo"></div>
+        </div>
+
+        <div class="maquina-giratoria">
+            <div id="contenedor-bombillos"></div>
+            <div class="pantalla-giro">
+                <div class="carrete-frases" id="carrete"></div>
+            </div>
+        </div>
+
+        <div class="cont-boton-externo">
+            <button class="boton-star" onclick="lanzar()">STAR</button>
+        </div>
+    </div>
+
+<script>
+    const frases = [
+        "Miradas que dicen todo 👀", "Celos silenciosos 🔥", "Se buscan sin admitirlo",
+        "Energía romántica 💫", "Alguien no disimula", "Tensión máxima",
+        "Risa nerviosa 😏", "Contacto accidental", "Ignorarse duele 💔",
+        "Química evidente ⚡", "Momento incómodo", "Miradas largas",
+        "Alguien observa 🕵️", "Ganas de acercarse", "Orgullo vs sentimientos",
+        "Instinto protector 🐕", "Energía de confesión", "Algo cambia hoy 🔄",
+        "Conexión inesperada", "Silencio de tensión", "Se nota todo",
+        "Algo se intensifica 🔥"
+    ];
+
+    const car = document.getElementById('carrete');
+    const osc = document.getElementById('capa-oscura');
+    const res = document.getElementById('frase-resaltada');
+    const txtGan = document.getElementById('texto-ganador');
+    const jue = document.getElementById('juego');
+    const conBom = document.getElementById('contenedor-bombillos');
+    
+    let audioCtx;
+    let spinning = false;
+
+    frases.forEach(f => {
+        const d = document.createElement('div');
+        d.className = 'frase-unidad'; d.innerText = f;
+        car.appendChild(d);
+    });
+
+    function crearBombillos() {
+        conBom.innerHTML = "";
+        for (let i = 0; i < 36; i++) {
+            const b = document.createElement('div');
+            b.className = 'bombillo';
+            conBom.appendChild(b);
+        }
+        posicionarBombillos();
+    }
+
+    function posicionarBombillos() {
+        const bombillos = document.querySelectorAll('.bombillo');
+        const num = bombillos.length;
+        const maqu = document.querySelector('.maquina-giratoria');
+        const W = maqu.offsetWidth - 12; 
+        const H = maqu.offsetHeight - 12;
+        const offset = -10; 
+
+        bombillos.forEach((b, i) => {
+            const step = i / num;
+            if (step < 0.35) { 
+                b.style.top = `${offset}px`; b.style.left = `${(step / 0.35) * W}px`;
+            } else if (step < 0.5) { 
+                b.style.right = `${offset}px`; b.style.top = `${((step - 0.35) / 0.15) * H}px`;
+            } else if (step < 0.85) { 
+                b.style.bottom = `${offset}px`; b.style.right = `${((step - 0.5) / 0.35) * W}px`;
+            } else { 
+                b.style.left = `${offset}px`; b.style.bottom = `${((step - 0.85) / 0.15) * H}px`;
+            }
+        });
+    }
+
+    window.onload = () => { crearBombillos(); posicionarBombillos(); };
+    window.onresize = posicionarBombillos;
+
+    function sonar(f, t, d, vol = 0.1) {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = t; o.frequency.value = f;
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + d);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + d);
+    }
+
+    function lanzar() {
+        if (spinning) return;
+        spinning = true;
+        
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        
+        osc.classList.remove('activa');
+        res.classList.remove('show');
+        jue.style.filter = "none";
+        car.style.transition = "none";
+
+        let t = 0;
+        let luzIdx = 0;
+        const bombillos = document.querySelectorAll('.bombillo');
+        const bombillosCirco = document.querySelectorAll('.bombillo-circo');
+        const coloresNeon = ['#00f2ff', '#ff00ff', '#ffff00', '#00ff00', '#ffffff'];
+
+        const anim = setInterval(() => {
+            car.style.top = (Math.floor(Math.random() * frases.length) * -140) + "px";
+            
+            // Sonido tic-tic rápido de giro
+            if(t % 60 === 0) sonar(250 + Math.random() * 50, 'square', 0.04, 0.05);
+            
+            bombillos.forEach(b => b.classList.remove('foco-activo'));
+            for(let i=0; i<8; i++) {
+                bombillos[(luzIdx + i) % bombillos.length].classList.add('foco-activo');
+            }
+            
+            bombillosCirco.forEach(b => b.classList.remove('foco-activo'));
+            bombillosCirco[luzIdx % bombillosCirco.length]?.classList.add('foco-activo');
+
+            document.documentElement.style.setProperty('--neon', coloresNeon[Math.floor(luzIdx/2) % coloresNeon.length]);
+            
+            luzIdx++;
+            t += 30; 
+            if (t >= 2500) { clearInterval(anim); detener(); }
+        }, 30);
+    }
+
+    function detener() {
+        const idx = Math.floor(Math.random() * frases.length);
+        car.style.transition = "top 1s cubic-bezier(0.175, 0.885, 0.32, 1.275)";
+        car.style.top = -(idx * 140) + "px";
+
+        setTimeout(() => {
+            // FANFARRIA DE VICTORIA ÉPICA
+            const winNotas = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+            winNotas.forEach((freq, i) => {
+                setTimeout(() => {
+                    sonar(freq, 'sine', 1.2, 0.25);
+                }, i * 150);
+            });
+            
+            document.querySelectorAll('.bombillo, .bombillo-circo').forEach(b => b.classList.add('foco-activo'));
+            txtGan.innerText = frases[idx];
+            res.classList.add('show');
+            osc.classList.add('activa');
+            jue.style.filter = "blur(12px)";
+            soltarConfeti();
+            
+            setTimeout(() => {
+                spinning = false;
+                osc.classList.remove('activa');
+                res.classList.remove('show');
+                jue.style.filter = "none";
+                document.querySelectorAll('.bombillo, .bombillo-circo').forEach(b => b.classList.remove('foco-activo'));
+            }, 5000);
+        }, 1000);
+    }
+
+    function soltarConfeti() {
+        const cols = ['#ff0000', '#00f2ff', '#ffd700', '#ffffff', '#7000ff'];
+        for (let i = 0; i < 90; i++) {
+            const c = document.createElement('div');
+            c.className = 'confeti';
+            c.style.left = Math.random() * 100 + "%";
+            c.style.top = "-20px";
+            c.style.backgroundColor = cols[Math.floor(Math.random() * cols.length)];
+            jue.appendChild(c);
+            const dur = 2000 + Math.random() * 2500;
+            c.animate([{ transform: 'translateY(0) rotate(0deg)', opacity: 1 }, { transform: `translateY(100vh) rotate(${Math.random()*360}deg)`, opacity: 0 }], { duration: dur });
+            setTimeout(() => c.remove(), dur);
+        }
+    }
+</script>
+</body>
+</html>
